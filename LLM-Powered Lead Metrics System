@@ -1,0 +1,541 @@
+# LLM-Powered Lead Metrics System — Interview Prep
+
+Use this document to explain the project confidently in interviews. Everything below is grounded in the **Convin Activate** codebase.
+
+**How to use this doc:** Start with Section 1 (30-second pitch) → Section 2 (problem & management value) → Section 3 (three metrics). Expand into technical sections (4+) if the interviewer goes deeper.
+
+---
+
+## 1. 30-Second Pitch — What Are Lead Metrics?
+
+> I built an **LLM-powered lead metrics system** for a multi-tenant AI sales platform. After every customer interaction — WhatsApp, SMS, email, or AI call — the system automatically scores each lead on three dimensions: **Goal Achievement** (did they complete the campaign goal?), **Lead Qualification** (are they a good fit?), and **Interest Level** (how engaged are they — hot, warm, cold?). Management gets live KPIs on dashboards and CRM without reps reading transcripts. When scores change, event-driven webhooks push updates to Salesforce and other tools. I also optimized LLM costs by batching non-critical metrics while keeping Interest Level on a dedicated call for accuracy. When a goal is achieved, the lead auto-completes and AI outreach stops.
+
+**In one line:** Lead metrics turn raw conversations into automatic, explainable scores that help management decide who to focus on, who is worth pursuing, and whether campaigns are winning.
+
+---
+
+## 2. The Problem Solved & How Management Uses It
+
+### 2.1 The Problem (Before Lead Metrics)
+
+Convin Activate runs AI campaigns across thousands of leads on WhatsApp, calls, SMS, and email. Management faced three gaps:
+
+| Problem | Impact on Management |
+|---|---|
+| **No visibility into outcomes** | Can't tell if campaigns are actually converting — only that messages were sent |
+| **Manual lead review** | Reps and managers read transcripts one by one to judge interest and fit |
+| **Stale CRM data** | Lead status in Salesforce/HubSpot updated manually, often hours or days late |
+| **Wasted outreach** | AI keeps messaging leads even after they've already converted or said no |
+| **No consistent scoring** | Different reps judge leads differently — no standard across campaigns |
+
+### 2.2 What Lead Metrics Solve
+
+After every real customer interaction, the system **automatically**:
+
+1. Reads the full conversation history
+2. Scores the lead on Goal Achievement, Qualification, and Interest Level (via LLM)
+3. Stores the score + a short reason (explainability)
+4. Pushes changes to CRM via webhooks
+5. Auto-completes the lead when the goal is achieved
+
+**Result:** Management gets **real-time, consistent, AI-driven KPIs** without manual work.
+
+### 2.3 How Management Uses Lead Metrics Day-to-Day
+
+| Management Need | How Lead Metrics Help |
+|---|---|
+| **Campaign performance review** | Dashboard shows goal achieved %, qualified count, hot/warm/cold breakdown per channel |
+| **Sales team prioritization** | Filter hot + qualified leads → assign reps to highest-intent prospects first |
+| **Audience & messaging decisions** | High not-qualified rate → fix targeting; low interest → improve script |
+| **ROI reporting** | Goal Achievement = ultimate conversion metric for stakeholder reports |
+| **Operational cost control** | Auto-complete on goal achieved → stop unnecessary AI follow-ups |
+| **CRM visibility** | Webhooks sync scores to Salesforce/HubSpot — managers see live data in existing tools |
+| **Audit & accountability** | Every score has an `evaluation_reason` — manager can see *why* AI classified a lead |
+
+### 2.4 The Three Questions Management Always Asks
+
+```
+┌─────────────────────────────────────────────────────────┐
+│              WHAT MANAGEMENT NEEDS TO KNOW                 │
+├─────────────────────────────────────────────────────────┤
+│  "Are we winning?"          →  Goal Achievement         │
+│  "Are we reaching the       →  Lead Qualification       │
+│   right people?"                                        │
+│  "Who needs attention       →  Interest Level            │
+│   right now?"                                           │
+└─────────────────────────────────────────────────────────┘
+```
+
+**Campaign funnel enabled by metrics:**
+```
+Total Leads → Engaged → Qualified → Interested (hot/warm) → Goal Achieved
+```
+
+### 2.5 One-Liner for Business Impact
+
+> "Management runs AI campaigns at scale but can't manually review every conversation. Lead metrics turn raw conversations into actionable KPIs — who to prioritize, who is worth pursuing, and whether the campaign delivered outcomes — automatically updated after every interaction and synced to CRM."
+
+---
+
+## 3. Three Metrics — Use Cases & Management Value
+
+Each metric answers a distinct management question. Together they form a complete lead intelligence layer.
+
+---
+
+### 3.1 Goal Achievement — "Did we win?"
+
+**What it measures:** Whether the lead completed the campaign's **business goal** (defined on the AI agent — e.g., "book a demo", "collect KYC", "confirm loan eligibility").
+
+| Value | Meaning |
+|---|---|
+| `yes` | Campaign goal completed |
+| `no` | Goal not yet met |
+
+**Real-world use case:**
+A loan company runs a campaign to get customers to submit income documents. After a WhatsApp conversation where the customer uploads docs, the LLM evaluates interaction history and sets Goal Achievement = `yes`. Management sees conversion count go up on the dashboard. CRM gets updated via webhook. The lead is auto-completed — AI stops follow-ups.
+
+**How it helps management:**
+
+| Benefit | Example |
+|---|---|
+| **Campaign ROI** | "5,000 contacted → 800 goal achieved = 16% conversion" |
+| **Channel comparison** | "WhatsApp converted 20%, calls only 8% — shift budget" |
+| **Stop wasted outreach** | Goal = yes → lead auto-completed, AI stops messaging |
+| **Instant CRM sync** | `lead.goal_achieved` webhook → Salesforce updated automatically |
+
+**Technical note:** Prompt is built from the agent's `BusinessOutcome`, personalized with lead CRM data (e.g., `{loan_amount}`). Event: `lead.goal_achieved`.
+
+---
+
+### 3.2 Lead Qualification — "Is this lead worth our time?"
+
+**What it measures:** Whether the lead **matches campaign criteria** — right segment, genuine need, intent to engage. Not everyone who replies is a good prospect.
+
+| Value | Meaning |
+|---|---|
+| `qualified` | Good fit, worth pursuing |
+| `not-qualified` | Wrong fit, deprioritize |
+| `in-progress` | Not enough information yet |
+
+**Real-world use case:**
+A SaaS company targets mid-market companies (50–500 employees). A student replies asking about the free plan. LLM sets Qualification = `not-qualified`. Management sees high not-qualified rate on a channel → realizes targeting is too broad → tightens audience filters. Qualified leads get routed to human sales.
+
+**How it helps management:**
+
+| Benefit | Example |
+|---|---|
+| **Pipeline quality** | Track qualified leads, not just contacted leads |
+| **Resource allocation** | Qualified → human sales; not-qualified → deprioritize |
+| **Campaign tuning** | "3,000 contacted, only 400 qualified → fix audience targeting" |
+| **Funnel clarity** | Qualification sits between engagement and conversion |
+
+**Technical note:** Campaign-configurable evaluation prompt. Event: `lead.qualified`.
+
+---
+
+### 3.3 Interest Level — "Who needs attention right now?"
+
+**What it measures:** **Engagement intensity** — how ready the lead is to move forward, based on conversation behavior (questions asked, urgency, buying signals).
+
+| Value | Meaning |
+|---|---|
+| `hot` | High intent — asking price, demo, ready to buy |
+| `warm` | Interested, exploring options |
+| `cold` | Low engagement, needs nurturing |
+| `not_interested` | Explicitly declined or asked to stop |
+
+**Real-world use case:**
+A customer moves from asking general questions (`warm`) to "What's the price? Can I get a demo this week?" (`hot`). LLM updates Interest Level. Webhook fires `lead.interest.hot`. CRM assigns the lead to a sales rep immediately. Manager sees 50 hot leads today and assigns 3 reps to handle them — cold leads stay on AI nurture.
+
+**How it helps management:**
+
+| Benefit | Example |
+|---|---|
+| **Sales prioritization** | Hot leads → immediate human follow-up |
+| **Real-time alerts** | `warm → hot` triggers instant CRM assignment |
+| **Workload planning** | "120 hot, 300 warm, 800 cold — assign reps to hot only" |
+| **Channel performance** | Which channel generates the most hot leads? |
+
+**Technical note:** Gets a **dedicated LLM call** (not batched) because misclassifying a hot lead as warm has high business cost. Events: `lead.interest_changed`, `lead.interest.hot`, etc.
+
+---
+
+### 3.4 How All Three Work Together
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    MANAGEMENT VIEW                       │
+├─────────────────────────────────────────────────────────┤
+│                                                          │
+│  Interest Level     →  WHO to focus on NOW              │
+│  (hot/warm/cold)        "Prioritize these 50 hot leads" │
+│                                                          │
+│  Lead Qualification →  WHO is worth pursuing            │
+│  (qualified/not)        "These 400 are real prospects"  │
+│                                                          │
+│  Goal Achievement   →  DID we succeed                   │
+│  (yes/no)               "120 actually converted"        │
+│                                                          │
+└─────────────────────────────────────────────────────────┘
+```
+
+| Question management asks | Metric |
+|---|---|
+| Are we hitting targets? | Goal Achievement |
+| Is our audience right? | Lead Qualification |
+| Where should reps spend time today? | Interest Level |
+| Should AI keep contacting this lead? | Goal = yes → stop; not_interested → stop |
+| How is each channel performing? | All three, per channel |
+
+**Custom metrics:** Campaigns can also add metrics like "Budget Confirmed" or "Demo Scheduled" — evaluated in batch, with dynamic webhook events.
+
+---
+
+## 4. Extended Pitch (2 Minutes — Technical Overview)
+
+**Context:** Convin Activate is an AI sales platform that runs outbound/inbound campaigns across WhatsApp, SMS, email, and voice.
+
+**What I built:** A flexible, campaign-configurable lead metrics engine that uses LLMs (OpenAI/Gemini) to score leads from conversation history.
+
+**How it works technically:**
+1. Customer interacts → interaction saved
+2. Post-interaction pipeline: update lead summary → **evaluate all metrics** → entity extraction → next best action
+3. `EvaluateAllMetrics()` splits metrics: Interest Level (1 LLM call) + others batched (up to 5 per call)
+4. Results stored in `lead_metric_evaluations` with value + reason
+5. On change → publish event to Redis Streams → enrich → trigger CRM webhooks
+6. Goal = `yes` → auto-complete lead, optionally skip further AI actions
+
+**My key contribution — cost optimization:**
+- Interest Level → dedicated LLM call (accuracy for sales prioritization)
+- Goal Achievement + Qualification + custom metrics → batched (60–80% fewer API calls)
+- Skip evaluation if no customer engagement or lead is paused
+- Tenant-level provider routing (OpenAI vs Gemini)
+
+| Pain Point | Solution |
+|---|---|
+| Reps manually reading transcripts | LLM evaluates from interaction history automatically |
+| No consistent scoring across campaigns | Campaign-level metric config with allowed values + prompts |
+| Expensive per-metric LLM calls | Batch evaluation for non-critical metrics |
+| CRM not updated in real time | Event-driven webhooks on metric change |
+| Leads stay active after goal met | Auto-completion on Goal Achievement = `yes` |
+| No audit trail for scores | `evaluation_reason` stored per metric per lead |
+
+---
+
+## 5. System Architecture
+
+```
+Customer Interaction (WhatsApp / Call / SMS / Email)
+        │
+        ▼
+InteractionService (post-interaction pipeline)
+        │
+        ├── 1. Update Lead Summary (LLM)
+        ├── 2. EvaluateAllMetrics()          ← YOUR SYSTEM
+        ├── 3. Entity Extraction (LLM)
+        └── 4. Generate Next Best Action (LLM)
+                │
+                ▼
+        LeadService.EvaluateAllMetrics()
+                │
+        ┌───────┴────────┐
+        │                │
+   Interest Level    Batch Metrics
+   (single LLM call)  (Goal Achievement,
+                       Qualification,
+                       custom metrics)
+        │                │
+        └───────┬────────┘
+                ▼
+   lead_metric_evaluations (PostgreSQL)
+                │
+        Compare with previous values
+                │
+        ┌───────┴────────────────┐
+        │                        │
+   Goal = yes?              Value changed?
+   → Mark lead completed    → Publish event
+   → Store completion       → Redis Streams
+     metadata                  │
+                               ▼
+                    Event Subscriber (Watermill)
+                               │
+                    ┌──────────┴──────────┐
+                    │                     │
+              WebhookHandler        TriggerService
+              (CRM push)            (automation rules)
+```
+
+### Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Go (Clean Architecture) |
+| Database | PostgreSQL (`campaign_metrics`, `lead_metric_evaluations`) |
+| LLM | OpenAI + Gemini (tenant-configurable) |
+| Events | Redis Streams via Watermill |
+| Webhooks | HTTP async to CRM / custom endpoints |
+| Observability | Jaeger tracing, Prometheus metrics, token usage tracking |
+
+---
+
+## 6. Metric Technical Reference
+
+Quick technical details for each metric (for deeper interview questions):
+
+| Metric | Values | Prompt Source | Special Behavior | Event |
+|---|---|---|---|---|
+| **Goal Achievement** | `yes` / `no` | Agent's `BusinessOutcome` + CRM template variables | Auto-completes lead when `yes` | `lead.goal_achieved` |
+| **Lead Qualification** | `qualified` / `not-qualified` / `in-progress` | Campaign-configurable `evaluation_prompt` | — | `lead.qualified` |
+| **Interest Level** | `hot` / `warm` / `cold` / `not_interested` | Campaign-configurable `evaluation_prompt` | Dedicated LLM call (not batched); uptick/downtick triggers | `lead.interest_changed`, `lead.interest.hot`, etc. |
+| **Custom metrics** | Per campaign | Per-metric `evaluation_prompt` | Batch evaluation; dynamic events | `metric.<name>.changed`, `metric.<name>.is.<value>` |
+
+---
+
+## 7. LLM Call Optimization (Key Interview Topic)
+
+### Strategy
+
+```
+EvaluateAllMetrics():
+  1. Check billing status (skip if tenant over limit)
+  2. Check customer engagement (skip if no real conversation)
+  3. Fetch last 100 interactions
+  4. Split metrics:
+     ├── Interest Level  → evaluateSingleMetric()  → 1 LLM call
+     └── Everything else → evaluateBatchMetrics()   → 1 LLM call per 5 metrics
+  5. Bulk upsert results to DB
+  6. Publish change events
+```
+
+### Why This Design?
+
+| Decision | Rationale |
+|---|---|
+| Interest Level = single call | Highest business impact; wrong classification loses hot leads |
+| Others = batch (max 5) | Reduces API calls by ~60-80%; qualification + goal are less sensitive to batch context |
+| Skip if no engagement | No conversation = nothing to evaluate (DND, unanswered calls) |
+| Skip if lead paused | Don't waste LLM tokens on paused leads |
+| Tenant-specific prompts | Per-tenant customization without code changes |
+| Provider routing | Some tenants use Gemini, others OpenAI — `TenantAwareClient` picks per use case |
+
+### Batch LLM Prompt Structure
+- **System prompt:** Rules — must pick from `allowed_values`, base on interaction history only, max 50-word reason
+- **User prompt:** Lead summary + CRM metadata + interaction history + list of metrics with their prompts
+- **Output:** JSON array `[{metric_name, value, reason}, ...]`
+
+### Cost Tracking
+- Each call tagged with `prompt_type`: `batch_metrics_evaluation`, `single_metric_evaluation`, `goal_achievement_evaluation`
+- Token usage stored per tenant/lead for billing analytics
+
+---
+
+## 8. When Metrics Get Evaluated (Triggers)
+
+Metrics are **not** evaluated on a cron. They run **event-driven** after interactions:
+
+1. **Post-interaction pipeline** (`InteractionService`) — after WhatsApp/SMS/email message or call ends
+2. **WebRTC call completion** (Exotel/Elision) — background goroutine
+3. **Manual recalculation** — API endpoint for single metric or all metrics
+4. **Internal tools** — batch re-evaluation jobs
+
+**Pipeline order matters:**
+```
+Lead Summary → Metrics → Entity Extraction → NBA
+```
+NBA needs fresh summary; metrics need fresh interactions.
+
+---
+
+## 9. Event-Driven Webhooks (Sales Workflow Automation)
+
+### Event Flow
+
+```
+Metric value changes
+    → EventPublisher (Redis Streams)
+    → Subscriber (30s delay for DB commit safety)
+    → EnrichmentService (fetch lead, metrics, CRM metadata)
+    → WebhookHandler
+    → WebhookService.TriggerWebhook()
+    → Filter by campaign_id + event_type
+    → Async HTTP POST to CRM
+```
+
+### Available Webhook Events (metric-related)
+
+| Event | When |
+|---|---|
+| `lead.qualified` | Qualification status changes |
+| `lead.goal_achieved` | Goal changes to `yes` |
+| `lead.interest_changed` | Any interest level change |
+| `lead.interest.hot` | Interest becomes hot |
+| `lead.interest.warm` | Interest becomes warm |
+| `lead.interest.cold` | Interest becomes cold |
+| `lead.interest.not_interested` | Lead not interested |
+| `metric.<custom>.changed` | Custom metric value changes |
+
+### Webhook Payload Enrichment
+- Publishers send **minimal data** (lead_id, campaign_id) — not full lead object
+- `EnrichmentService` queries DB at delivery time for fresh lead summary, all metric evaluations, entity results, CRM metadata
+- Supports CRM template mapping (e.g., map `metrics.goal_achievement` → Salesforce field `mx_Goal_Achieved`)
+
+### Reliability Features
+- 30-second delay middleware (ensures DB transaction committed before webhook)
+- Retry with exponential backoff (3 retries)
+- Execution logging with HTTP status, timing, payload
+- Campaign-scoped filtering (won't trigger wrong campaign's webhooks)
+
+---
+
+## 10. Automatic Lead Completion
+
+When Goal Achievement = `yes`:
+
+1. Lead state → `completed`
+2. State reason → `"Goal Achieved"`
+3. Completion metadata stored in `lead.metadata.completion`:
+   - `completed_at`, `completion_source: "goal_achievement_metric"`
+   - `goal_metric_id`, `goal_evaluation_reason`
+   - `state_prior_to_completion` (for audit)
+4. **Idempotent** — won't re-complete already completed leads
+5. Tenant setting `skip_nba_on_goal_achievement` — stops further AI outreach after completion
+
+---
+
+## 11. Database Schema (Know This for System Design Questions)
+
+```sql
+-- Metric definitions per campaign
+campaign_metrics (
+  id, campaign_id, tenant_id,
+  display_name,           -- "Goal Achievement", "Interest Level", etc.
+  allowed_values JSONB,   -- ["yes","no"] or ["hot","warm","cold","not_interested"]
+  evaluation_prompt TEXT, -- NULL for Goal Achievement (uses agent business outcome)
+  is_deletable BOOLEAN
+)
+
+-- Evaluation results per lead per metric
+lead_metric_evaluations (
+  id, lead_id, metric_id, tenant_id,
+  evaluation_value,       -- e.g., "hot", "qualified", "yes"
+  evaluation_reason,      -- LLM explanation (max ~50 words)
+  evaluated_at,
+  UNIQUE(lead_id, metric_id)  -- upsert on re-evaluation
+)
+```
+
+---
+
+## 12. Interview Q&A — Prepared Answers
+
+### Q: "What is the business value for management?"
+
+> Management runs campaigns at scale but can't read every conversation. **Interest Level** answers "who should reps focus on today?" — hot leads get immediate attention. **Lead Qualification** answers "are we reaching the right audience?" — if too many leads are not-qualified, targeting or messaging needs fixing. **Goal Achievement** answers "did the campaign deliver ROI?" — it's the ultimate success metric, and when achieved, the lead auto-completes so AI stops wasting resources. All three feed campaign dashboards (per-channel breakdowns) and sync to CRM via webhooks, so managers get live KPIs without manual reporting.
+
+### Q: "Walk me through what happens when a customer replies on WhatsApp."
+
+> The inbound message creates an interaction record. The post-interaction pipeline runs in a background goroutine: first the lead summary is updated via LLM, then `EvaluateAllMetrics` runs. It checks if the lead has real customer engagement — if they only received outbound messages with no reply, we skip evaluation. Otherwise, we fetch the last 100 interactions, evaluate Interest Level in a dedicated LLM call, and batch-evaluate Goal Achievement and Qualification together. Results are upserted to `lead_metric_evaluations`. If Interest Level changed from `warm` to `hot`, we publish `lead.interest_changed` and `lead.interest.hot` events. The webhook subscriber picks this up after a 30-second delay, enriches the payload with full lead data, and fires configured CRM webhooks.
+
+### Q: "Why batch some metrics but not Interest Level?"
+
+> Interest Level directly drives sales prioritization — a hot lead needs immediate human attention. Misclassifying a hot lead as warm has high business cost. Goal Achievement and Qualification are more binary/structured judgments that work well in a shared context window. Batching 2-3 metrics into one call cuts LLM costs significantly while keeping the most critical metric accurate.
+
+### Q: "How do you handle LLM hallucination or wrong classifications?"
+
+> Three safeguards: (1) **Constrained output** — LLM must pick from `allowed_values`, not free text. (2) **Evidence-based reasons** — prompt requires factual explanation from interaction history, max 50 words. (3) **Re-evaluation on every new interaction** — scores update as conversation evolves, so a wrong early classification self-corrects. (4) **Manual recalculation API** — ops can force re-evaluate a single metric. (5) **Conservative default** — prompt instructs choosing the most conservative option when evidence is insufficient.
+
+### Q: "How do you optimize LLM costs?"
+
+> Five strategies: batch non-critical metrics (up to 5 per call), skip evaluation when no customer engagement, skip paused leads, tenant-level billing checks before evaluation, and per-use-case model selection (e.g., `gpt-4o-mini` for batch evaluation). We also track token usage per prompt type for cost analytics.
+
+### Q: "How does the webhook system work?"
+
+> It's event-driven, not polling. When a metric changes, we publish a lightweight event to Redis Streams with just lead_id and campaign_id. A Watermill subscriber consumes it, waits 30 seconds for DB consistency, enriches the event by querying PostgreSQL for full lead + metric data, then triggers campaign-scoped webhooks asynchronously. Each webhook execution is logged with HTTP status and timing. CRM integrations use template-based payload mapping.
+
+### Q: "What happens when goal is achieved?"
+
+> Three things: (1) Lead state changes to `completed` with audit metadata. (2) `lead.goal_achieved` event published (only on change to `yes`). (3) If tenant has `skip_nba_on_goal_achievement` enabled, the system stops generating further AI actions. Webhooks fire so CRM gets updated immediately. The completion is idempotent — re-evaluation won't duplicate completion.
+
+### Q: "How is this multi-tenant?"
+
+> Every table has `tenant_id`. Metrics are per-campaign. LLM provider/model is tenant-configurable via `TenantAwareClient`. Prompts are tenant-overridable in DB. Billing checks gate evaluation per tenant. Webhooks are campaign-scoped within a tenant.
+
+### Q: "What would you improve?"
+
+> (Pick 1-2 honestly):
+> - **Caching evaluations** when interaction history hasn't changed (hash-based skip)
+> - **Confidence scores** from LLM to flag low-confidence classifications for human review
+> - **A/B testing** batch vs single evaluation to quantify accuracy tradeoff
+> - **Streaming evaluation** for real-time UI updates during live calls
+> - **Evaluation versioning** to track prompt changes over time
+
+---
+
+## 13. Key Code Locations (If Asked "Show Me")
+
+| Component | File |
+|---|---|
+| Main evaluation orchestrator | `internal/service/lead_service.go` → `EvaluateAllMetrics()` |
+| Batch LLM evaluation | `internal/service/lead_service.go` → `evaluateBatchMetrics()` |
+| Single metric evaluation | `internal/service/lead_service.go` → `evaluateSingleMetric()` |
+| OpenAI batch LLM call | `internal/llm/openai_client.go` → `EvaluateBatchMetrics()` |
+| Tenant provider routing | `internal/llm/tenant_aware_client.go` |
+| Post-interaction trigger | `internal/service/interaction_service.go` (Step 2 in pipeline) |
+| Event publishing | `internal/events/publisher.go` |
+| Webhook delivery | `internal/events/handlers/webhook_handler.go` |
+| Event enrichment | `internal/events/enrichment.go` |
+| Auto lead completion | `internal/service/lead_service.go` → `markLeadCompletedOnGoalAchievement()` |
+| Default metric creation | `internal/service/campaign_service.go` (on campaign create) |
+| DB schema | `scripts/migrations/000051_*.sql` |
+
+---
+
+## 14. STAR Story Format
+
+**Situation:** Sales teams using our AI activation platform had no automated way to know if a lead was interested, qualified, or had achieved the campaign goal. Reps manually read transcripts.
+
+**Task:** Build an intelligent, cost-efficient lead scoring system that evaluates leads after every interaction and pushes updates to CRM in real time.
+
+**Action:**
+- Designed a flexible metrics schema (campaign-level config, per-lead evaluations)
+- Implemented LLM evaluation with batch optimization (dedicated call for Interest Level, batch for others)
+- Built event-driven architecture (Redis Streams → enrichment → webhooks)
+- Added automatic lead completion on goal achievement
+- Integrated with multi-provider LLM support (OpenAI/Gemini) and tenant-level customization
+
+**Result:**
+- Eliminated manual transcript review for lead scoring
+- Reduced LLM API calls by batching non-critical metrics
+- Real-time CRM sync on metric changes via webhooks
+- Automatic lead lifecycle management (completion on goal achievement)
+- Full audit trail with evaluation reasons for every score
+
+---
+
+## 15. Diagram for Whiteboard
+
+```
+┌─────────────┐     ┌──────────────────┐     ┌─────────────────┐
+│ Interaction │────▶│ EvaluateAllMetrics│────▶│  PostgreSQL     │
+│  (trigger)  │     │                  │     │  evaluations    │
+└─────────────┘     │  ┌────────────┐  │     └────────┬────────┘
+                    │  │ Interest   │  │              │
+                    │  │ (1 LLM)    │  │              │ value changed?
+                    │  └────────────┘  │              ▼
+                    │  ┌────────────┐  │     ┌─────────────────┐
+                    │  │ Batch x5   │  │     │  Redis Streams  │
+                    │  │ (1 LLM)    │  │     │  (events)       │
+                    │  └────────────┘  │     └────────┬────────┘
+                    └──────────────────┘              │
+                                                      ▼
+                                           ┌─────────────────┐
+                                           │ Webhook → CRM   │
+                                           │ (Salesforce etc)│
+                                           └─────────────────┘
+```
+
+---
+
+*Good luck with your interview! Recommended flow: Section 1 (30-sec pitch) → Section 2 (problem & management) → Section 3 (three metrics) → Section 4+ (technical depth if asked).*
